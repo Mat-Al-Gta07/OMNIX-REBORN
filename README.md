@@ -1,3 +1,21 @@
+# OMNIX AI — Reborn
+
+Experimental Alpha 0.7.0 development branch of the OMNIX project, based on OpenJarvis. This README has been modified by the OMNIX project; upstream documentation and attribution follow below.
+
+## Development goals
+
+- Spanish-first assistant interface with OMNIX branding.
+- Local-first inference and explicit permission for external services.
+- Desktop support first; mobile clients and secure device pairing next.
+- Optional integrations for simulation telemetry and home automation, with user approval for consequential actions.
+- Keep the original OMNIX Core model as a separate experimental project.
+
+Status: development only. Mobile support and OMNIX-specific integrations are not yet implemented or tested.
+
+Upstream: https://github.com/open-jarvis/OpenJarvis — Apache-2.0. Existing license and notices remain applicable.
+
+---
+
 <div align="center">
   <img alt="OpenJarvis" src="assets/OpenJarvis_Horizontal_Logo.png" width="400">
 
