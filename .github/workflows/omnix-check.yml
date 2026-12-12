@@ -1,0 +1,38 @@
+name: OMNIX integration checks
+on:
+  push:
+    paths:
+      - '.github/workflows/omnix-check.yml'
+      - 'src/openjarvis/server/omnix.html'
+      - 'src/openjarvis/server/app.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          python -m py_compile src/openjarvis/server/app.py
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html=Path('src/openjarvis/server/omnix.html').read_text()
+          assert '/v1/chat/completions' in html
+          assert '/v1/models' in html
+          assert 'id="core"' in html
+          assert '@app.get("/omnix"' in Path('src/openjarvis/server/app.py').read_text()
+          Path('/tmp/omnix.js').write_text(re.search(r'<script>(.*?)</script>',html,re.S).group(1))
+          PY
+          node --check /tmp/omnix.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnix-interface-preview
+          path: src/openjarvis/server/omnix.html
