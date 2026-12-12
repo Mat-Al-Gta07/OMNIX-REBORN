@@ -252,6 +252,11 @@ def create_app(
         version="0.1.0",
     )
 
+    # OMNIX modification: serve the branded chat on the same origin as the API.
+    @app.get("/omnix", include_in_schema=False)
+    async def omnix_interface():
+        return FileResponse(pathlib.Path(__file__).with_name("omnix.html"), media_type="text/html")
+
     from fastapi.middleware.cors import CORSMiddleware
 
     # Allow deployments to pin the exact browser origins via
