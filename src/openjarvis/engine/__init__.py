@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
 
 # Import engine modules to trigger @EngineRegistry.register() decorators
 import openjarvis.engine.nim  # noqa: F401
@@ -35,8 +36,9 @@ def _register_optional_engines() -> None:
             logger.debug("Optional engine %r unavailable: %s", optional, exc)
 
 
-# Optional engines — only register if their SDK deps are present
-_register_optional_engines()
+# The local Android profile never loads optional cloud/provider SDKs.
+if os.environ.get("OPENJARVIS_RUNTIME_PROFILE") != "android-lite":
+    _register_optional_engines()
 
 __all__ = [
     "EngineConnectionError",

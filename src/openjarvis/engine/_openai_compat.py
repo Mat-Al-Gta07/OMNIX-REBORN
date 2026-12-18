@@ -44,6 +44,7 @@ class _OpenAICompatibleEngine(AsyncHTTPEngineMixin, InferenceEngine):
         *,
         api_key: str | None = None,
         timeout: float = 600.0,
+        trust_env: bool = True,
     ) -> None:
         import os
 
@@ -65,13 +66,14 @@ class _OpenAICompatibleEngine(AsyncHTTPEngineMixin, InferenceEngine):
         # the synchronous methods (a wedged token read fails at ``timeout``
         # rather than hanging the caller for the httpx default).
         self._timeout = timeout
+        self._trust_env = trust_env
         self._headers = headers
         # Injection seam for tests: an ``httpx.MockTransport`` swapped in here lets
         # the async stream path be exercised with a mocked transport and no real
         # server. ``None`` in production so httpx uses its default networking.
         self._async_transport: httpx.AsyncBaseTransport | None = None
         self._client = httpx.Client(
-            base_url=self._host, timeout=timeout, headers=headers
+            base_url=self._host, timeout=timeout, headers=headers, trust_env=trust_env
         )
 
     # -- InferenceEngine interface ------------------------------------------

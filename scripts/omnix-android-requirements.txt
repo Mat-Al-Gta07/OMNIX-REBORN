@@ -1,0 +1,3 @@
+# Only pure-Python runtime packages. No editable install of the desktop project.
+httpx>=0.28.1,<1
+tzdata>=2025.3
