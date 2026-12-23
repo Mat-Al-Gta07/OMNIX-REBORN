@@ -21,12 +21,23 @@ if [[ ! -d "$SRC/.git" ]]; then
   git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$SRC"
 fi
 # Do not modify the llama.cpp and model already used for OMNIX chat.
-if [[ ! -x "$SERVER" ]] || ! "$SERVER" --help 2>&1 | grep -F -- "--tts-speaker-file" >/dev/null; then
+if [[ ! -x "$SERVER" ]]; then
   echo "Compilando motor de voz separado (puede tardar varios minutos)..."
   cmake -S "$SRC" -B "$SRC/build-omnix-tts" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=ON -DLLAMA_BUILD_SERVER=ON
   cmake --build "$SRC/build-omnix-tts" --target llama-server -j 2
 fi
-"$SERVER" --help 2>&1 | grep -F -- "--tts-speaker-file" >/dev/null || { echo "La versión de llama.cpp no incluye TTS."; exit 1; }
+# llama-server receives the speaker reference in POST /tts, not on its CLI.
+# --tts-speaker-file belongs to llama-tts; --tts-lang is supported by the server.
+if ! HELP_TEXT=$("$SERVER" --help 2>&1); then
+  echo "No se pudo ejecutar el servidor ya compilado. No se recompilará automáticamente." >&2
+  printf '%s\n' "$HELP_TEXT" >&2
+  exit 1
+fi
+if ! grep -Fq -- "--tts-lang" <<< "$HELP_TEXT"; then
+  echo "El servidor compilado no anuncia --tts-lang. No se recompilará automáticamente." >&2
+  exit 1
+fi
+echo "Motor de voz compilado y reconocido. Reutilizando el binario existente."
 BASE="https://huggingface.co/mradermacher/Qwen3-TTS-12Hz-0.6B-Base-GGUF/resolve/main"
 TALKER="Qwen3-TTS-12Hz-0.6B-Base.Q4_K_M.gguf"
 PROJ="Qwen3-TTS-12Hz-0.6B-Base.mmproj-Q8_0.gguf"
