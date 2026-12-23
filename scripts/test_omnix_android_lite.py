@@ -3,6 +3,7 @@ import importlib.util
 import json
 import threading
 import unittest
+from unittest.mock import patch
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -99,6 +100,60 @@ class AndroidTest(unittest.TestCase):
         now = datetime(2026, 12, 17, 21, 30)
         self.assertEqual(app.clock_answer("¿qué día es hoy?", now), "Hoy es jueves, 17/12/2026.")
         self.assertIsNone(app.clock_answer("¿Qué hora es en Japón?", now))
+
+    def test_web_search_is_explicit_and_disabled_by_default(self):
+        self.assertIsNone(app.web_query("¿Qué es la Luna?"))
+        self.assertEqual(app.web_query("Hey OMNIX, buscá en internet la Luna"), "la Luna")
+        self.assertEqual(app.web_query("buscá en internet"), "")
+        self.assertFalse(self.api("/health")["web_search"])
+        with patch.object(app, "search_web") as search:
+            response = self.chat("Buscá en internet la Luna")
+            self.assertIn("desactivada", response["choices"][0]["message"]["content"])
+            search.assert_not_called()
+
+    def test_web_search_separates_history_and_handles_failure(self):
+        self.front.web_search = True
+        self.addCleanup(setattr, self.front, "web_search", False)
+        entries = [{"title": "La Luna", "snippet": "Satélite de la Tierra.",
+                    "url": "https://example.org/luna"}]
+        with patch.object(app, "search_web", return_value=entries) as search:
+            result = self.chat("Buscá en internet la Luna")
+            search.assert_called_once_with("la Luna")
+            answer = result["choices"][0]["message"]["content"]
+            self.assertIn("https://example.org/luna", answer)
+            self.assertIn("La Luna es un satélite.", answer)
+            payload = MockLlama.calls[-1]
+            self.assertEqual([m["role"] for m in payload["messages"]], ["system", "user"])
+            self.assertNotIn("Un cuerpo que orbita.", str(payload))
+            self.assertIn("Satélite de la Tierra.", str(payload))
+            self.assertEqual(payload["max_tokens"], 96)
+        with patch.object(app, "search_web", side_effect=app.httpx.ConnectError("offline")):
+            count = len(MockLlama.calls)
+            answer = self.chat("Buscá en internet la Luna")["choices"][0]["message"]["content"]
+            self.assertIn("No pude consultar internet", answer)
+            self.assertEqual(count, len(MockLlama.calls))
+        with patch.object(app, "search_web") as search:
+            answer = self.chat("Buscá en internet mis contactos")["choices"][0]["message"]["content"]
+            self.assertIn("datos personales", answer)
+            search.assert_not_called()
+
+    def test_search_provider_strict_params_and_result_parsing(self):
+        fixture = """<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fluna">La <b>Luna</b></a>
+        <a class="result__snippet">Satélite de la Tierra.</a>
+        <a class="result__a" href="javascript:alert(1)">Malo</a><a class="result__snippet">No usar</a>
+        <a class="result__a" href="https://example.net/space">Espacio</a><div class="result__snippet">Astronomía.</div>"""
+        client = app.httpx.Client
+        def fake(request):
+            self.assertEqual(request.url.host, "html.duckduckgo.com")
+            self.assertEqual(request.url.params["kp"], "1")
+            self.assertNotIn("!", request.url.params["q"])
+            return app.httpx.Response(200, headers={"Content-Type": "text/html; charset=utf-8"}, text=fixture)
+        with patch.object(app.httpx, "Client", side_effect=lambda **kw: client(transport=app.httpx.MockTransport(fake), **kw)):
+            results = app.search_web("!g la Luna")
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0], {"title": "La Luna", "url": "https://example.org/luna", "snippet": "Satélite de la Tierra."})
+        self.assertEqual(results[1]["title"], "Espacio")
+        self.assertIsNone(app.public_result_url("http://127.0.0.1:8080/"))
 
     def test_invalid_body_and_origin(self):
         with self.assertRaises(HTTPError) as error:
