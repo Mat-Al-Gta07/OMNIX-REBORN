@@ -41,6 +41,25 @@ non-streaming text requests, recent history and personalized system prompt;
 explicit local time and date questions are answered without generating text
 with the model. If a query takes too long, inference has a bounded timeout.
 
+## Optional web search (alpha)
+
+Start the existing chat engine with `--web-search` to enable explicit commands
+such as `Buscá en internet qué es la Luna` or `Consultá en la web astronomía`.
+The APK does not need an update. Only the requested search query goes to
+DuckDuckGo's HTML search, with strict Safe Search requested. Conversation history,
+voice samples, app files and personal tool results are not transmitted. The
+local Qwen model receives up to two short snippets and the query, not the prior
+conversation. Source links are appended by the backend. Ordinary questions stay
+local; leave the flag out to disable all web searching.
+
+This experimental HTML integration isn't a guaranteed or supported search API:
+it can change, block requests or fail when offline. It does not bypass challenges,
+follow result links, or verify full articles. Safe Search and the basic private
+query checks are not infallible; never include private identifiers or secrets in
+search requests. Network failures are reported rather than invented results.
+Mocked provider tests cover parsing, explicit activation, strict parameters,
+separation of history and failure handling; live Android behavior remains untested.
+
 ## Limits
 
 This is a first mobile runtime, not the complete OpenJarvis server. The actual
